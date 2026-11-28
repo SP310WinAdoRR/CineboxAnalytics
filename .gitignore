@@ -1,0 +1,3 @@
+/cinebox-api/target/
+__pycache__/
+.env
