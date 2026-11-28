@@ -1,0 +1,41 @@
+-- =============================================================================
+-- ARCHIVO: 02_data/12_seed_pelicula_poster.sql
+-- REGISTROS: 35 afiches (25 predeterminados IDs 1..25 + 10 alternativos IDs 26..35)
+-- =============================================================================
+
+INSERT INTO PeliculaPoster (peli_id, poster_url, poster_esPredeterminado) VALUES
+(1, 'https://cdn.cinebox.com/posters/movie_1_official_default.jpg', TRUE),
+(2, 'https://cdn.cinebox.com/posters/movie_2_official_default.jpg', TRUE),
+(3, 'https://cdn.cinebox.com/posters/movie_3_official_default.jpg', TRUE),
+(4, 'https://cdn.cinebox.com/posters/movie_4_official_default.jpg', TRUE),
+(5, 'https://cdn.cinebox.com/posters/movie_5_official_default.jpg', TRUE),
+(6, 'https://cdn.cinebox.com/posters/movie_6_official_default.jpg', TRUE),
+(7, 'https://cdn.cinebox.com/posters/movie_7_official_default.jpg', TRUE),
+(8, 'https://cdn.cinebox.com/posters/movie_8_official_default.jpg', TRUE),
+(9, 'https://cdn.cinebox.com/posters/movie_9_official_default.jpg', TRUE),
+(10, 'https://cdn.cinebox.com/posters/movie_10_official_default.jpg', TRUE),
+(11, 'https://cdn.cinebox.com/posters/movie_11_official_default.jpg', TRUE),
+(12, 'https://cdn.cinebox.com/posters/movie_12_official_default.jpg', TRUE),
+(13, 'https://cdn.cinebox.com/posters/movie_13_official_default.jpg', TRUE),
+(14, 'https://cdn.cinebox.com/posters/movie_14_official_default.jpg', TRUE),
+(15, 'https://cdn.cinebox.com/posters/movie_15_official_default.jpg', TRUE),
+(16, 'https://cdn.cinebox.com/posters/movie_16_official_default.jpg', TRUE),
+(17, 'https://cdn.cinebox.com/posters/movie_17_official_default.jpg', TRUE),
+(18, 'https://cdn.cinebox.com/posters/movie_18_official_default.jpg', TRUE),
+(19, 'https://cdn.cinebox.com/posters/movie_19_official_default.jpg', TRUE),
+(20, 'https://cdn.cinebox.com/posters/movie_20_official_default.jpg', TRUE),
+(21, 'https://cdn.cinebox.com/posters/movie_21_official_default.jpg', TRUE),
+(22, 'https://cdn.cinebox.com/posters/movie_22_official_default.jpg', TRUE),
+(23, 'https://cdn.cinebox.com/posters/movie_23_official_default.jpg', TRUE),
+(24, 'https://cdn.cinebox.com/posters/movie_24_official_default.jpg', TRUE),
+(25, 'https://cdn.cinebox.com/posters/movie_25_official_default.jpg', TRUE),
+(1, 'https://cdn.cinebox.com/posters/movie_1_patron_criterion_alt_26.jpg', FALSE),
+(2, 'https://cdn.cinebox.com/posters/movie_2_patron_criterion_alt_27.jpg', FALSE),
+(3, 'https://cdn.cinebox.com/posters/movie_3_patron_criterion_alt_28.jpg', FALSE),
+(4, 'https://cdn.cinebox.com/posters/movie_4_patron_criterion_alt_29.jpg', FALSE),
+(5, 'https://cdn.cinebox.com/posters/movie_5_patron_criterion_alt_30.jpg', FALSE),
+(6, 'https://cdn.cinebox.com/posters/movie_6_patron_criterion_alt_31.jpg', FALSE),
+(7, 'https://cdn.cinebox.com/posters/movie_7_patron_criterion_alt_32.jpg', FALSE),
+(8, 'https://cdn.cinebox.com/posters/movie_8_patron_criterion_alt_33.jpg', FALSE),
+(9, 'https://cdn.cinebox.com/posters/movie_9_patron_criterion_alt_34.jpg', FALSE),
+(10, 'https://cdn.cinebox.com/posters/movie_10_patron_criterion_alt_35.jpg', FALSE);
