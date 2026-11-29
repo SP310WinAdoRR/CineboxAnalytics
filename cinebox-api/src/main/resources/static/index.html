@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151819">
+  <title>CineBox Analytics</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell masthead">
+      <a class="brand" href="#peliculas"><span class="brand-mark" aria-hidden="true">C</span> CineBox <span>Analytics</span></a>
+      <nav aria-label="Secciones">
+        <a href="#peliculas">Películas</a>
+        <a href="#listas">Listas</a>
+        <a href="#perfil">Perfil</a>
+        <a href="#gestion">Gestión</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="peliculas" aria-labelledby="catalog-title">
+      <div class="hero">
+        <div>
+          <h1 id="catalog-title">Películas</h1>
+          <p>Explora el catálogo, lee reseñas y registra tu propia crítica.</p>
+        </div>
+        <span id="catalog-count" class="hero-count" aria-live="polite"></span>
+      </div>
+      <div class="toolbar">
+        <form id="search-form" role="search">
+          <label for="search">Buscar por inicio del título</label>
+          <div class="search-box">
+            <input id="search" name="titulo" type="search" placeholder="Ej. Inception">
+            <button>Buscar</button>
+          </div>
+        </form>
+        <button id="ranking" class="secondary" type="button" aria-pressed="false">Mejor calificadas</button>
+      </div>
+      <p id="catalog-status" class="status" role="status" hidden></p>
+      <div id="catalog" class="catalog-grid" aria-live="polite"></div>
+    </section>
+
+    <section id="listas" aria-labelledby="lists-title" hidden>
+      <div class="page-title">
+        <h1 id="lists-title">Listas</h1>
+        <p>Reúne películas en una lista y consulta el orden en que se guardaron.</p>
+      </div>
+      <div class="split">
+        <form id="list-form" class="panel">
+          <h2 id="list-form-title">Crear lista</h2>
+          <label>Usuario <select name="usuId" required></select></label>
+          <label>Título <input name="titulo" maxlength="150" required></label>
+          <label>Descripción <textarea name="descripcion" rows="2"></textarea></label>
+          <div id="list-films">
+            <label>IDs de películas <input name="peliculasIds" placeholder="1, 2, 3" required></label>
+            <label>Añadir del catálogo <select id="add-movie"></select></label>
+          </div>
+          <label class="check"><input name="esPublica" type="checkbox" checked> Lista pública</label>
+          <div class="actions"><button>Guardar lista</button><button id="list-cancel" type="button" class="secondary" hidden>Cancelar</button></div>
+          <p id="list-status" class="status" role="status" hidden></p>
+        </form>
+        <div class="panel">
+          <h2>Listas registradas</h2>
+          <label>Filtrar por usuario <select id="list-filter"></select></label>
+          <div id="list-results" class="records" aria-live="polite"></div>
+        </div>
+      </div>
+      <div id="list-detail" class="panel" hidden></div>
+    </section>
+
+    <section id="perfil" aria-labelledby="profile-title" hidden>
+      <div class="page-title">
+        <h1 id="profile-title">Perfil</h1>
+        <p>Selecciona un usuario para gestionar su suscripción y sus películas favoritas.</p>
+      </div>
+      <div class="panel user-select">
+        <label>Usuario <select id="profile-user"></select></label>
+        <p id="profile-summary"></p>
+        <p id="profile-status" class="status" role="status" hidden></p>
+      </div>
+      <div class="split">
+        <div class="panel">
+          <h2>Suscripción</h2>
+          <form id="plan-form">
+            <label>Plan <select name="plan"><option>GRATUITO</option><option>PATRON</option></select></label>
+            <button>Cambiar plan</button>
+          </form>
+          <h3>Historial de cambios</h3>
+          <ul id="audit" class="data-list"></ul>
+        </div>
+        <div class="panel">
+          <h2>Top 4</h2>
+          <ol id="favorites" class="data-list"></ol>
+          <form id="top-form">
+            <div class="top-selects">
+              <label>Posición 1 <select name="primera" required></select></label>
+              <label>Posición 2 <select name="segunda" required></select></label>
+              <label>Posición 3 <select name="tercera" required></select></label>
+              <label>Posición 4 <select name="cuarta" required></select></label>
+            </div>
+            <button>Guardar Top 4</button>
+          </form>
+          <form id="add-fav-form" class="add-fav">
+            <label>Añadir una favorita <select name="peliId" required></select></label>
+            <button class="secondary">Añadir película</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="gestion" aria-labelledby="manage-title" hidden>
+      <div class="page-title">
+        <h1 id="manage-title">Gestión</h1>
+        <p>Agrega, edita o elimina registros de películas, usuarios y directores.</p>
+      </div>
+      <div class="split">
+        <form id="manage-form" class="panel">
+          <h2 id="manage-form-title">Crear registro</h2>
+          <div id="manage-fields"></div>
+          <div class="actions"><button>Guardar cambios</button><button id="manage-cancel" class="secondary" type="button" hidden>Cancelar</button></div>
+          <p id="manage-status" class="status" role="status" hidden></p>
+        </form>
+        <div class="panel">
+          <h2>Registros</h2>
+          <label>Entidad <select id="manage-entity"><option value="peliculas">Películas</option><option value="usuarios">Usuarios</option><option value="directores">Directores</option></select></label>
+          <div id="manage-results" class="records" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="movie-dialog" aria-labelledby="movie-title">
+    <div class="dialog-bar"><button id="close-movie" type="button" class="secondary" aria-label="Cerrar ficha">Cerrar</button></div>
+    <div class="dialog-body">
+      <p id="movie-meta" class="kicker"></p>
+      <h2 id="movie-title"></h2>
+      <p id="movie-bio"></p>
+      <h3>Reseñas</h3>
+      <div id="reviews" class="records" aria-live="polite"></div>
+      <form id="review-form" class="review-form">
+        <h3 id="review-form-title">Escribir reseña</h3>
+        <div class="top-selects">
+          <label>Usuario <select name="usuId" required></select></label>
+          <label>Calificación <input name="score" type="number" min="0.5" max="5" step="0.1" value="4.5" required></label>
+        </div>
+        <label>Comentario <textarea name="comentario" rows="3"></textarea></label>
+        <div class="actions">
+          <label class="check"><input name="esSpoiler" type="checkbox"> Contiene spoilers</label>
+          <label class="check"><input name="esFavorita" type="checkbox"> Marcar como favorita en la reseña</label>
+        </div>
+        <div class="actions"><button>Guardar reseña</button><button id="review-cancel" type="button" class="secondary" hidden>Cancelar</button></div>
+      </form>
+      <p id="review-status" class="status" role="status" hidden></p>
+    </div>
+  </dialog>
+</body>
+</html>
