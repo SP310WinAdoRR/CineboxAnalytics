@@ -1,6 +1,6 @@
 # Plan de microcommits de CineBox Analytics
 
-Las fechas del 28 y 29 de noviembre de 2026 se asignaron a los lotes de trabajo existentes. La fecha de autor de Git refleja esa distribución retrospectiva. La fecha de registro refleja cuándo se creó cada commit. El 30 corresponde al trabajo propuesto para Andrés Carvajal. El objetivo es **12 de 24 microcommits por integrante (50/50)**. Actualmente hay 12 commits con la identidad `toby arc` y los 12 de Andrés están pendientes.
+Las fechas del 28 y 29 de noviembre de 2026 se asignaron a los lotes de trabajo existentes. La fecha de autor de Git refleja esa distribución retrospectiva. La fecha de registro refleja cuándo se creó cada commit. El 30 corresponde a los 12 microcommits de Andrés Carvajal (`afcarvajal29`). El objetivo es **12 de 24 microcommits por integrante (50/50)**, completado con 12 commits de `toby arc` y 12 commits de `afcarvajal29`.
 
 ```mermaid
 flowchart TD
