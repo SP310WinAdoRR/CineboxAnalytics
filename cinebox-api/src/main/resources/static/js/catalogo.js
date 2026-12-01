@@ -1,62 +1,71 @@
-import { action, api, display, empty, node, withStatus } from './api.js';
-import { resenas } from './resenas.js';
+import {api} from './api.js';
+import {boton, formatoNota, mensaje, nodo, poster, q} from './ui.js';
 
-export function catalogo() {
-  const cards = document.querySelector('#catalog');
-  const count = document.querySelector('#catalog-count');
-  const search = document.querySelector('#search');
-  const searchForm = document.querySelector('#search-form');
-  const ranking = document.querySelector('#ranking');
-  const status = document.querySelector('#catalog-status');
-  const openMovie = resenas();
-  let ranked = false;
-  let request = 0;
+let solicitudes = 0;
+let afiches = new Map();
+let todas = [];
 
-  async function load() {
-    const current = ++request;
-    display(status, 'Cargando películas…');
-    try {
-      const path = ranked ? '/peliculas/mejor-calificadas'
-        : '/peliculas/catalogo?' + new URLSearchParams({ titulo: search.value.trim() });
-      const films = await api(path);
-      if (current !== request) return;
-      count.textContent = `${films.length} ${films.length === 1 ? 'película' : 'películas'}`;
-      cards.replaceChildren(...films.map(card));
-      if (!films.length) cards.append(empty('No se encontraron películas.'));
-      display(status, '');
-    } catch (error) {
-      if (current === request) display(status, error.message, true);
-    }
+export function afichePara(id, options = afiches.get(id) ?? []) {
+  return options.find(item => item.elegido) ?? options.find(item => item.predeterminado);
+}
+
+export async function cargarPeliculas() {
+  todas = await api('/peliculas/catalogo');
+  return todas;
+}
+
+export function peliculasGuardadas() {
+  return todas;
+}
+
+export async function cartelera(vista, abrir) {
+  const current = ++solicitudes;
+  const ranking = vista === 'ranking';
+  const term = q('#search-title').value.trim();
+  const endpoint = ranking ? '/peliculas/mejor-calificadas' : `/peliculas/catalogo?titulo=${encodeURIComponent(term)}`;
+  q('#catalog-title').textContent = ranking ? 'Mejor calificadas' : 'Cartelera';
+  q('#search-form').hidden = ranking;
+  q('#feature').hidden = true;
+  const [peliculas, opciones] = await Promise.all([api(endpoint), api('/peliculas/afiches')]);
+  if (current !== solicitudes || q('#catalog-view').hidden) return;
+  afiches = new Map();
+  for (const option of opciones) {
+    if (!afiches.has(option.peliId)) afiches.set(option.peliId, []);
+    afiches.get(option.peliId).push(option);
   }
 
-  function card(film) {
-    const article = node('article', undefined, 'film');
-    const info = node('div');
-    const year = film.peliFechaEstreno.slice(0, 4);
-    info.append(node('p', `${year} · ${film.peliDuracion} min · ${film.peliIdioma}`, 'meta'),
-      node('h2', film.peliTitulo));
-    if (film.directores) info.append(node('p', film.directores, 'meta'));
-    const actions = node('div', undefined, 'actions');
-    const resenas = film.totalReviews === 1 ? '1 reseña' : `${film.totalReviews} reseñas`;
-    const score = film.promedioCalificacion == null ? 'Sin reseñas'
-      : `★ ${Number(film.promedioCalificacion).toFixed(1)} · ${resenas}`;
-    actions.append(node('span', score, 'score'),
-      action('Ver ficha', () => withStatus(status, () => openMovie(film.peliId, load))));
-    article.append(info, actions);
-    return article;
+  if (!ranking && !term) {
+    todas = peliculas;
+    const destacada = peliculas.find(film => film.peliTitulo === 'Dune: Part Two' && afichePara(film.peliId))
+      ?? peliculas.find(film => afichePara(film.peliId));
+    if (destacada) mostrarDestacada(destacada, abrir);
   }
 
-  searchForm.addEventListener('submit', event => {
-    event.preventDefault();
-    ranked = false;
-    ranking.setAttribute('aria-pressed', 'false');
-    load();
-  });
-  ranking.addEventListener('click', () => {
-    ranked = !ranked;
-    ranking.setAttribute('aria-pressed', String(ranked));
-    if (ranked) search.value = '';
-    load();
-  });
-  return load;
+  const lista = ranking || term ? peliculas : [
+    ...peliculas.filter(film => afichePara(film.peliId)),
+    ...peliculas.filter(film => !afichePara(film.peliId)),
+  ];
+  mensaje(q('#catalog-count'), lista.length ? `${lista.length} ${lista.length === 1 ? 'película' : 'películas'}` : 'No encontramos películas.');
+  q('#film-grid').replaceChildren(...lista.map(film => {
+    const score = film.totalReviews ? `★ ${formatoNota.format(film.promedioCalificacion)}` : '';
+    return nodo('button', {type: 'button', class: 'film-tile', onclick: () => abrir(film.peliId)},
+      poster(film.peliTitulo, afichePara(film.peliId)?.url),
+      nodo('strong', {}, film.peliTitulo),
+      nodo('span', {class: 'film-meta'}, (film.peliFechaEstreno ?? '').slice(0, 4),
+        nodo('span', {class: 'accent'}, score)));
+  }));
+}
+
+function mostrarDestacada(film, abrir) {
+  const feature = q('#feature');
+  const image = nodo('img', {class: 'feature-art', src: afichePara(film.peliId).url, alt: ''});
+  image.addEventListener('error', () => { feature.hidden = true; }, {once: true});
+  feature.replaceChildren(image,
+    nodo('div', {class: 'feature-copy'},
+      nodo('span', {class: 'eyebrow'}, 'Película destacada'),
+      nodo('h2', {class: 'feature-title', id: 'feature-title'}, film.peliTitulo),
+      nodo('p', {}, [film.directores, (film.peliFechaEstreno ?? '').slice(0, 4), `${film.peliDuracion} min`]
+        .filter(Boolean).join(' · ')),
+      boton('Ver película →', () => abrir(film.peliId), 'button')));
+  feature.hidden = false;
 }
