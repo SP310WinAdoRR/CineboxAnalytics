@@ -75,7 +75,10 @@ def verificar_resenas(visitante, gratuito, patron, nombre, patron_id):
     ruta = f"/reviews/{creada['reviewId']}"
     assert creada["usuId"] == gratuito.estado()["usuario"]["usuId"] and creada["score"] == 4.5
     assert creada["esSpoiler"]
-    assert any(r["reviewId"] == creada["reviewId"] for r in visitante.enviar("GET", "/reviews?peliculaId=1", 200))
+    assert creada["autor"] == gratuito.estado()["usuario"]["nombre"]
+    publica = next(r for r in visitante.enviar("GET", "/reviews?peliculaId=1", 200)
+                   if r["reviewId"] == creada["reviewId"])
+    assert publica["autor"] == creada["autor"] and "correo" not in publica
     assert any(r["reviewId"] == creada["reviewId"] for r in gratuito.enviar("GET", "/mi/resenas", 200))
     patron.enviar("PUT", ruta, 403, resena)
     patron.enviar("DELETE", ruta, 403)
@@ -139,6 +142,14 @@ def verificar_afiches(visitante, gratuito, patron):
 
 
 def verificar_favoritas(usuario):
+    for seleccion in ([1], [2, 1], [3, 2, 1]):
+        favoritas = usuario.enviar("PUT", "/mi/favoritas", 200, {"peliculasIds": seleccion})
+        assert [f["peliId"] for f in favoritas] == seleccion
+        assert [f["posicion"] for f in favoritas] == list(range(1, len(seleccion) + 1))
+    for seleccion in ([], [1, 1], [1, 2, 3, 4, 5]):
+        usuario.enviar("PUT", "/mi/favoritas", 400, {"peliculasIds": seleccion})
+    usuario.enviar("PUT", "/mi/favoritas", 409, {"peliculasIds": [1, 9999]})
+    assert [f["peliId"] for f in usuario.enviar("GET", "/mi/favoritas", 200)] == [3, 2, 1]
     usuario.enviar("PUT", "/mi/favoritas", 200, {"peliculasIds": [1, 2, 3, 4]})
     assert [f["peliId"] for f in usuario.enviar("GET", "/mi/favoritas", 200)] == [1, 2, 3, 4]
     usuario.enviar("POST", "/mi/favoritas", 400, {"peliId": 5})
@@ -238,6 +249,17 @@ def main():
         verificar_afiches(visitante, gratuito, patron)
         verificar_favoritas(gratuito)
         verificar_objetos_sql(gratuito_id, gratuito)
+        plan = gratuito.enviar("GET", "/mi/plan", 200)
+        assert plan["plan"] == "PATRON"
+        visitante.enviar("PUT", "/mi/plan", 401, {"plan": "GRATUITO"})
+        if plan["editable"]:
+            for destino in ("GRATUITO", "PATRON"):
+                gratuito.enviar("PUT", "/mi/plan", 403, {"plan": destino}, con_token=False)
+                assert gratuito.enviar("PUT", "/mi/plan", 200, {"plan": destino})["plan"] == destino
+                assert gratuito.estado()["usuario"]["plan"] == destino
+            assert {item["planNuevo"] for item in gratuito.enviar("GET", "/mi/auditoria", 200)} == {"PATRON", "GRATUITO"}
+        else:
+            gratuito.enviar("PUT", "/mi/plan", 403, {"plan": "GRATUITO"})
 
         gratuito.enviar("DELETE", "/sesion", 204)
         assert gratuito.estado()["usuario"] is None

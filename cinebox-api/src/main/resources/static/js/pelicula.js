@@ -41,24 +41,38 @@ export async function abrirPelicula(id, cuenta, refrescar) {
         info.append(nodo('div', {class: 'film-actions'}, favorite));
       }
 
-      const sections = [nodo('div', {class: 'film-detail-header'}, portada, info), error];
+      const cabecera = nodo('div', {class: 'film-detail-header'}, portada, info);
+      if (actual) {
+        const banner = nodo('img', {class: 'film-backdrop', src: actual.url, alt: ''});
+        banner.addEventListener('error', () => banner.remove(), {once: true});
+        cabecera.prepend(banner);
+      }
+      const sections = [cabecera, error];
       if (usuario?.plan === 'PATRON' && options.length > 1) {
-        const variants = nodo('div', {class: 'choice-row'});
+        const variants = nodo('fieldset', {class: 'choice-row', 'aria-label': 'Variantes de afiche'});
         for (const [index, item] of options.entries()) {
           const label = item.predeterminado ? 'Predeterminado' : `Variante ${index}`;
           const option = nodo('button', {type: 'button', class: 'poster-choice',
             'aria-pressed': String(item.id === actual?.id)},
           nodo('img', {src: item.url, alt: ''}), label);
-          option.addEventListener('click', () => ejecutar(option, error, async () => {
-            if (item.predeterminado) await api(`/peliculas/${id}/afiche`, 'DELETE');
-            else await api(`/peliculas/${id}/afiche`, 'PUT', {aficheId: item.id});
-            aviso('Afiche guardado en tu perfil.');
-            await recargar();
-            await refrescar();
-          }));
+          option.addEventListener('click', async () => {
+            if (item.id === actual?.id) return;
+            variants.disabled = true;
+            try {
+              await ejecutar(option, error, async () => {
+                if (item.predeterminado) await api(`/peliculas/${id}/afiche`, 'DELETE');
+                else await api(`/peliculas/${id}/afiche`, 'PUT', {aficheId: item.id});
+                aviso('Afiche y banner actualizados.');
+                await recargar();
+                await refrescar();
+              });
+            } finally {
+              variants.disabled = false;
+            }
+          });
           variants.append(option);
         }
-        sections.push(nodo('section', {class: 'detail-section'}, nodo('h3', {}, 'Tu afiche'),
+        sections.push(nodo('section', {class: 'detail-section'}, nodo('h3', {}, 'Tu afiche y banner'),
           variants));
       }
 
@@ -77,7 +91,8 @@ export async function abrirPelicula(id, cuenta, refrescar) {
         const propia = review.usuId === usuario?.usuId;
         const date = (review.fecha ?? '').slice(0, 10);
         const header = nodo('div', {class: 'review-meta'},
-          nodo('strong', {}, propia ? 'Tu reseña' : `Cinéfilo #${review.usuId}`),
+          nodo('strong', {}, review.autor),
+          propia ? nodo('span', {class: 'muted'}, 'Tu reseña') : null,
           nodo('span', {class: 'accent'}, `★ ${formatoNota.format(review.score)}`),
           nodo('time', {datetime: date, class: 'muted'}, date));
         const article = nodo('li', {}, header);

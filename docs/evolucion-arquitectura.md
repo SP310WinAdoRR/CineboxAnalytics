@@ -23,7 +23,7 @@ La entrega 2 documentó el modelo PostgreSQL de 17 tablas en `Entrega2_CineBoxAn
 | `trg_validar_poster_patron` / `fn_validar_poster_patron` (RN-08) | Se conserva y usa `FOR SHARE`. Impide guardar o actualizar la preferencia sin plan PATRON. La API también comprueba el plan antes de elegir o restablecer. |
 | `trg_validar_fecha_publicacion` / `fn_validar_fecha_publicacion` (RN-09) | Se conserva sobre `Review`. Impide registrar una reseña anterior al alta del usuario. El servidor asigna la fecha de las reseñas nuevas. |
 | `trg_validar_limite_favoritas` / `fn_validar_limite_favoritas` (RN-10) | Se conserva. Aplica el límite de cuatro favoritas antes de insertar y bloquea la fila del usuario con `FOR UPDATE`. |
-| `pr_cambiar_plan_usuario` (RF-04) | Disponible bajo operación administrativa en PostgreSQL. Bloquea el usuario y activa la auditoría. La cuenta puede leer el historial sin cambiar su propio plan. |
+| `pr_cambiar_plan_usuario` (RF-04) | Bloquea el usuario y activa la auditoría. El selector de demostración invoca el procedimiento para el titular de la sesión cuando el servidor escucha localmente. El perfil consulta el historial propio. |
 | `pr_configurar_top4_favoritas` (RF-08) | Integrado en **Mi cine** por `PUT /mi/favoritas`. Valida que las cuatro películas sean distintas y existan antes de reemplazarlas en una transacción. |
 | `pr_crear_lista_personalizada` (RF-09) | Disponible para invocación SQL. El recorrido web ejecuta `ListaService` con `@Transactional` y revierte cabecera y detalles cuando falla una película. |
 
@@ -32,7 +32,7 @@ La entrega final añade la vista `v_catalogo_peliculas` y dos índices de consul
 ## Pendientes identificados al contrastar la entrega 2
 
 - **Póster asociado a una reseña.** La entrega 2 prevé `Review.poster_id` como elección por reseña, con el predeterminado cuando el campo es nulo. La edición actual personaliza el afiche por cuenta y película mediante `UsuarioPeliculaPoster`. Queda pendiente permitir una elección independiente al redactar una reseña.
-- **Cambio de plan desde la web.** El procedimiento y la auditoría están disponibles en PostgreSQL y el historial está en el perfil. Queda pendiente un flujo de otorgamiento o cancelación con autoridad separada, si el alcance incluye la gestión de suscripciones.
+- **Gestión de suscripciones.** La demostración permite alternar planes desde el perfil local. Un flujo de otorgamiento o cancelación con autoridad separada queda pendiente si se requiere para un despliegue público.
 - **Inmutabilidad de la auditoría.** El trigger registra cambios, pero la tabla admite modificaciones con permisos SQL suficientes y se elimina en cascada al borrar un usuario. La restricción de solo anexado prevista requiere definir permisos y retención.
 - **Fecha de listas.** El Word de la entrega 2 menciona listas en RN-09. El código de esa misma entrega, su prueba y el PDF solo aplican el trigger a `Review`. La app fecha automáticamente las listas. Si se habilitan importaciones fechadas, queda por confirmar y definir la regla para esos registros.
 - **Metadatos y comentarios por elemento.** El elenco, los géneros, los premios y `ListaPelicula.comentario_item` están en el modelo y sus datos de prueba. Queda pendiente exponer esos datos en el API y en la interfaz.

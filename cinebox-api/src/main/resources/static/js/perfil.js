@@ -1,5 +1,6 @@
-import {api, usuarioActivo} from './api.js';
+import {api, cambiarPlan, usuarioActivo} from './api.js';
 import {cargarPeliculas} from './catalogo.js';
+import {selectorPeliculas} from './selectorPeliculas.js';
 import {aviso, boton, campo, dialogo, ejecutar, formatoNota, nodo, q} from './ui.js';
 
 export async function perfil(abrir, refrescar) {
@@ -7,8 +8,8 @@ export async function perfil(abrir, refrescar) {
   const usuario = usuarioActivo();
   if (!usuario) return;
   view.replaceChildren(nodo('h1', {id: 'profile-title'}, 'Mi cine'), nodo('p', {class: 'muted'}, 'Cargando tu perfil…'));
-  const [favoritas, listas, resenas, auditoria, peliculas] = await Promise.all([
-    api('/mi/favoritas'), api('/mi/listas'), api('/mi/resenas'), api('/mi/auditoria'), cargarPeliculas(),
+  const [favoritas, listas, resenas, auditoria, peliculas, plan] = await Promise.all([
+    api('/mi/favoritas'), api('/mi/listas'), api('/mi/resenas'), api('/mi/auditoria'), cargarPeliculas(), api('/mi/plan'),
   ]);
   if (view.hidden || usuarioActivo()?.usuId !== usuario.usuId) return;
   const titulos = new Map(peliculas.map(p => [p.peliId, p.peliTitulo]));
@@ -31,26 +32,50 @@ export async function perfil(abrir, refrescar) {
     }, 'text-button danger');
     const ver = boton(list.listaTitulo, () => verLista(list, abrir), 'text-button');
     return fila(nodo('div', {}, ver, nodo('span', {class: 'muted'}, list.listaEsPublica ? 'Pública' : 'Privada')),
-      nodo('div', {}, boton('Editar', () => editarLista(usuario, peliculas, refrescar, list), 'text-button'), eliminar));
+      nodo('div', {}, boton('Editar', () => editarLista(plan.plan, peliculas, refrescar, list), 'text-button'), eliminar));
   });
   const reviewRows = resenas.map(review => fila(
     boton(titulos.get(review.peliId) ?? 'Ver película', () => abrir(review.peliId), 'text-button'),
     nodo('span', {class: 'accent'}, `★ ${formatoNota.format(review.score)}`)));
   view.replaceChildren(
     nodo('div', {class: 'profile-heading'}, nodo('h1', {id: 'profile-title'}, 'Mi cine'),
-      nodo('p', {class: 'accent'}, usuario.plan)),
+      nodo('p', {class: 'accent'}, plan.plan)),
     nodo('p', {class: 'muted'}, usuario.nombre),
     error,
+    plan.editable ? selectorPlan(plan.plan, refrescar) : null,
     seccion('Mis favoritas', favoriteRows, 'Agrega hasta cuatro favoritas desde las fichas.',
-      boton('Configurar Top 4', () => editarFavoritas(favoritas, peliculas, refrescar))),
+      boton('Configurar favoritas', () => editarFavoritas(favoritas, peliculas, refrescar))),
     seccion('Mis listas', listRows, 'Aún no tienes listas.',
-      boton('Nueva lista', () => editarLista(usuario, peliculas, refrescar), 'button')),
+      boton('Nueva lista', () => editarLista(plan.plan, peliculas, refrescar), 'button')),
     seccion('Mis reseñas', reviewRows, 'Aún no has reseñado películas.'),
     nodo('details', {class: 'profile-section'},
       nodo('summary', {}, 'Historial de plan'),
       auditoria.length ? nodo('ul', {}, ...auditoria.map(cambio => nodo('li', {},
         `${cambio.fecha.slice(0, 10)} · ${cambio.planAnterior} → ${cambio.planNuevo}`)))
         : nodo('p', {class: 'muted status'}, 'Tu plan conserva su estado inicial.')));
+}
+
+function selectorPlan(actual, refrescar) {
+  const select = nodo('select', {},
+    ...['GRATUITO', 'PATRON'].map(plan => nodo('option', {value: plan, selected: plan === actual}, plan)));
+  const guardar = nodo('button', {type: 'submit', class: 'button', disabled: true}, 'Cambiar plan');
+  const error = nodo('p', {role: 'alert', hidden: true, class: 'form-message'});
+  select.addEventListener('change', () => { guardar.disabled = select.value === actual; });
+  const form = nodo('form', {class: 'plan-form', onsubmit: async event => {
+    event.preventDefault();
+    select.disabled = true;
+    try {
+      await ejecutar(guardar, error, async () => {
+        const plan = await cambiarPlan(select.value);
+        aviso(`Plan actualizado a ${plan}.`);
+        await refrescar();
+      });
+    } finally {
+      select.disabled = false;
+      guardar.disabled = select.value === actual;
+    }
+  }}, campo('Plan de demostración', select), guardar);
+  return nodo('section', {class: 'profile-section'}, form, error);
 }
 
 function fila(izquierda, derecha) {
@@ -86,64 +111,51 @@ async function verLista(list, abrir) {
 function editarFavoritas(favoritas, peliculas, refrescar) {
   const dialog = q('#list-dialog');
   const error = nodo('p', {role: 'alert', hidden: true, class: 'form-message'});
-  const submit = nodo('button', {type: 'submit', class: 'button'}, 'Guardar Top 4');
-  const orden = Array.from({length: 4}, (_, index) => {
-    const id = favoritas.find(film => film.posicion === index + 1)?.peliId;
-    const select = nodo('select', {required: true},
-      nodo('option', {value: ''}, 'Elige una película'),
-      ...peliculas.map(film => nodo('option', {value: film.peliId, selected: film.peliId === id}, film.peliTitulo)));
-    return select;
+  const submit = nodo('button', {type: 'submit', class: 'button'}, 'Guardar favoritas');
+  const selector = selectorPeliculas(peliculas, {
+    iniciales: favoritas.map(film => film.peliId),
+    limite: 4,
+    alCambiar: ids => { submit.disabled = !ids.length; },
   });
   const form = nodo('form', {class: 'stack-form', onsubmit: event => {
     event.preventDefault();
     ejecutar(submit, error, async () => {
-      const peliculasIds = orden.map(select => Number(select.value));
-      if (new Set(peliculasIds).size !== 4) throw new Error('Selecciona cuatro películas distintas.');
-      await api('/mi/favoritas', 'PUT', {peliculasIds});
+      if (!selector.ids.length) throw new Error('Selecciona al menos una película.');
+      await api('/mi/favoritas', 'PUT', {peliculasIds: selector.ids});
       dialog.close();
-      aviso('Top 4 actualizado.');
+      aviso('Favoritas actualizadas.');
       await refrescar();
     });
-  }}, ...orden.map((select, index) => campo(`Posición ${index + 1}`, select)), error, submit);
-  dialogo(dialog, q('#list-content'), nodo('h2', {id: 'list-title'}, 'Configurar Top 4'), form);
-  orden[0].focus();
+  }}, nodo('p', {class: 'muted'}, 'Agrega entre una y cuatro películas.'), selector.campo, error, submit);
+  dialogo(dialog, q('#list-content'), nodo('h2', {id: 'list-title'}, 'Configurar favoritas'), form);
+  selector.entrada.focus();
 }
 
-function editarLista(usuario, peliculas, refrescar, list = null) {
+function editarLista(plan, peliculas, refrescar, list = null) {
   const dialog = q('#list-dialog');
   const titulo = nodo('input', {required: true, maxlength: 150, value: list?.listaTitulo ?? ''});
   const descripcion = nodo('textarea', {maxlength: 4000}, list?.listaDescripcion ?? '');
-  const privada = nodo('input', {type: 'checkbox', checked: list && !list.listaEsPublica, disabled: usuario.plan !== 'PATRON'});
+  const privada = nodo('input', {type: 'checkbox', checked: list && !list.listaEsPublica, disabled: plan !== 'PATRON'});
   const submit = nodo('button', {type: 'submit', class: 'button'}, list ? 'Guardar cambios' : 'Crear lista');
   const error = nodo('p', {role: 'alert', hidden: true, class: 'form-message'});
-  const seleccion = new Set();
-  const cantidad = nodo('output', {class: 'muted'}, '0 seleccionadas');
-  const choices = nodo('div', {class: 'list-choices'});
-  if (!list) {
-    for (const film of peliculas) {
-      const input = nodo('input', {type: 'checkbox', onchange: () => {
-        if (input.checked) seleccion.add(film.peliId);
-        else seleccion.delete(film.peliId);
-        cantidad.textContent = `${seleccion.size} seleccionadas`;
-      }});
-      choices.append(nodo('label', {class: 'check'}, input, film.peliTitulo));
-    }
-  }
+  const selector = list ? null : selectorPeliculas(peliculas, {
+    alCambiar: ids => { submit.disabled = !ids.length; },
+  });
   const form = nodo('form', {class: 'stack-form', onsubmit: event => {
     event.preventDefault();
     ejecutar(submit, error, async () => {
-      if (!list && !seleccion.size) throw new Error('Selecciona al menos una película.');
+      if (selector && !selector.ids.length) throw new Error('Selecciona al menos una película.');
       const data = {titulo: titulo.value.trim(), descripcion: descripcion.value.trim(),
         esPublica: !privada.checked};
       if (list) await api(`/listas/${list.listaId}`, 'PUT', data);
-      else await api('/listas/completa', 'POST', {...data, peliculasIds: [...seleccion]});
+      else await api('/listas/completa', 'POST', {...data, peliculasIds: selector.ids});
       dialog.close();
       aviso(list ? 'Lista actualizada.' : 'Lista creada.');
       await refrescar();
     });
   }}, campo('Título', titulo), campo('Descripción', descripcion),
-  list ? null : nodo('fieldset', {}, nodo('legend', {}, 'Películas en orden de selección'), choices, cantidad),
-  nodo('label', {class: 'check'}, privada, usuario.plan === 'PATRON' ? 'Lista privada' : 'Lista privada · PATRON'),
+  selector?.campo,
+  nodo('label', {class: 'check'}, privada, plan === 'PATRON' ? 'Lista privada' : 'Lista privada · PATRON'),
   error, submit);
   dialogo(dialog, q('#list-content'), nodo('h2', {id: 'list-title'}, list ? 'Editar lista' : 'Nueva lista'), form);
   titulo.focus();

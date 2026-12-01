@@ -10,9 +10,13 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class ResenaRepository {
-    private static final String COLUMNAS = """
-            review_id, peli_id, usu_id, poster_id, review_fecha,
-            review_score, review_esfavorita, review_comentario, review_esspoiler
+    private static final String LECTURA = """
+            SELECT r.*, u.usu_nombre AS autor
+            FROM review r JOIN usuario u USING (usu_id)
+            """;
+    private static final String RETORNO = """
+            RETURNING review.*,
+                (SELECT u.usu_nombre FROM usuario u WHERE u.usu_id = review.usu_id) AS autor
             """;
 
     private static final RowMapper<Resena> MAPPER = (rs, row) -> new Resena(
@@ -24,7 +28,8 @@ public class ResenaRepository {
             rs.getObject("review_score", BigDecimal.class),
             rs.getObject("review_esfavorita", Boolean.class),
             rs.getObject("review_comentario", String.class),
-            rs.getObject("review_esspoiler", Boolean.class)
+            rs.getObject("review_esspoiler", Boolean.class),
+            rs.getString("autor")
     );
 
     private final JdbcTemplate jdbc;
@@ -34,17 +39,17 @@ public class ResenaRepository {
     }
 
     public List<Resena> findAll() {
-        return jdbc.query("SELECT " + COLUMNAS + " FROM review ORDER BY review_id", MAPPER);
+        return jdbc.query(LECTURA + "ORDER BY r.review_id", MAPPER);
     }
 
     public List<Resena> findAll(int limit, int offset) {
         return jdbc.query(
-                "SELECT " + COLUMNAS + " FROM review ORDER BY review_id LIMIT ? OFFSET ?",
+                LECTURA + "ORDER BY r.review_id LIMIT ? OFFSET ?",
                 MAPPER, limit, offset);
     }
 
     public Optional<Resena> findById(int id) {
-        return jdbc.query("SELECT " + COLUMNAS + " FROM review WHERE review_id = ?", MAPPER, id)
+        return jdbc.query(LECTURA + "WHERE r.review_id = ?", MAPPER, id)
                 .stream().findFirst();
     }
 
@@ -53,8 +58,7 @@ public class ResenaRepository {
                 INSERT INTO review (peli_id, usu_id, poster_id, review_fecha,
                          review_score, review_esfavorita, review_comentario, review_esspoiler)
                 VALUES (?, ?, ?, COALESCE(?, LOCALTIMESTAMP), ?, COALESCE(?, FALSE), ?, COALESCE(?, FALSE))
-                RETURNING
-                """ + COLUMNAS, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler());
+                """ + RETORNO, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler());
     }
 
     public Optional<Resena> update(int id, ResenaEntrada data) {
@@ -69,8 +73,7 @@ public class ResenaRepository {
                     review_comentario = ?,
                     review_esspoiler = COALESCE(?, review_esspoiler)
                 WHERE review_id = ? AND usu_id = ?
-                RETURNING
-                """ + COLUMNAS, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler(), id, data.usuId()).stream().findFirst();
+                """ + RETORNO, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler(), id, data.usuId()).stream().findFirst();
     }
 
     public boolean delete(int id, int usuario) {
@@ -78,17 +81,15 @@ public class ResenaRepository {
     }
 
     public List<Resena> findByUsuario(int usuario) {
-        return jdbc.query("SELECT " + COLUMNAS + """
-                FROM review WHERE usu_id = ? ORDER BY review_fecha DESC, review_id DESC
+        return jdbc.query(LECTURA + """
+                WHERE r.usu_id = ? ORDER BY r.review_fecha DESC, r.review_id DESC
                 """, MAPPER, usuario);
     }
 
     public List<Resena> findByPelicula(int peliculaId) {
-        return jdbc.query("""
-                SELECT
-                """ + COLUMNAS + """
-                FROM review WHERE peli_id = ?
-                ORDER BY review_fecha DESC, review_id DESC
+        return jdbc.query(LECTURA + """
+                WHERE r.peli_id = ?
+                ORDER BY r.review_fecha DESC, r.review_id DESC
                 """, MAPPER, peliculaId);
     }
 }

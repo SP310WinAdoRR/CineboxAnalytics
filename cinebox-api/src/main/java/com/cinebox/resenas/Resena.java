@@ -12,5 +12,6 @@ public record Resena(
         BigDecimal score,
         Boolean esFavorita,
         String comentario,
-        Boolean esSpoiler
+        Boolean esSpoiler,
+        String autor
 ) {}

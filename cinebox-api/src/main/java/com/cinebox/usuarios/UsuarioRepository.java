@@ -97,6 +97,10 @@ public class UsuarioRepository {
                 .isEmpty();
     }
 
+    public void borrarFavoritas(int usuario) {
+        jdbc.update("DELETE FROM usuariofavorita WHERE usu_id = ?", usuario);
+    }
+
     public int insertarFavorita(int id, Integer peliId) {
         // Elegimos la primera posición libre. Con cuatro ocupadas, el trigger rechaza el intento.
         return jdbc.queryForObject("""

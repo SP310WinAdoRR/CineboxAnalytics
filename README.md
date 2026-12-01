@@ -53,15 +53,18 @@ Antes de escribir, consulta `GET /sesion` para iniciar el estado de sesión y ob
 | GET | `/peliculas/catalogo?titulo=In`, `/peliculas/mejor-calificadas`, `/peliculas/{id}` | Consultar catálogo, ranking o ficha. |
 | GET | `/reviews?peliculaId=1` | Leer reseñas de una película. |
 | POST, PUT, DELETE | `/reviews`, `/reviews/{id}` | Crear, editar o eliminar reseñas propias. Para escribir, envía `peliId`, `score`, `comentario` y `esSpoiler`. |
+| GET, PUT | `/mi/plan` | Consultar el plan o cambiarlo en la demostración con `{"plan":"PATRON"}` o `{"plan":"GRATUITO"}`. |
 | GET | `/mi/resenas`, `/mi/listas`, `/mi/auditoria` | Leer reseñas, listas e historial de plan de la sesión. |
-| GET, POST, PUT, DELETE | `/mi/favoritas`, `/mi/favoritas/{pelicula}` | Consultar, añadir, reemplazar las cuatro favoritas o quitar una. |
+| GET, POST, PUT, DELETE | `/mi/favoritas`, `/mi/favoritas/{pelicula}` | Consultar, añadir, guardar de una a cuatro favoritas en el orden elegido o quitar una. |
 | GET | `/listas`, `/listas/{id}`, `/listas/{id}/peliculas` | Consultar listas públicas. Solo su propietario accede a una lista privada. |
 | POST | `/listas/completa` | Crear lista y detalles en una transacción con `titulo`, `descripcion`, `esPublica` y `peliculasIds`. |
 | PUT, DELETE | `/listas/{id}` | Editar título, descripción y visibilidad, o eliminar una lista propia. |
 | GET | `/peliculas/afiches?pelicula=1` | Consultar afiches para una película según el plan. Omite el filtro para toda la cartelera. |
 | PUT, DELETE | `/peliculas/{id}/afiche` | Guardar la preferencia de afiche con `aficheId`, o volver al predeterminado. Solo PATRON. |
 
-La sesión determina el autor de cada escritura. Los endpoints públicos de la edición cinéfila bloquean la gestión de cuentas ajenas y los cambios de catálogo y de plan. La administración del plan permanece en PostgreSQL mediante `pr_cambiar_plan_usuario`.
+La sesión determina el autor de cada escritura. Las reseñas muestran el nombre público registrado por el autor.
+
+En **Mi cine → Plan de demostración** puedes alternar entre GRATUITO y PATRON cuando el servidor escucha en la interfaz local. El cambio afecta a tu cuenta, se guarda mediante `pr_cambiar_plan_usuario` y aparece en el historial. Configura `CINEBOX_DEMO_PLAN=false` para desactivar el selector. El afiche elegido como PATRON también se usa en el banner de la ficha y, si es la película destacada, en la portada. Al bajar a GRATUITO se muestra el predeterminado y la preferencia se recupera al volver a PATRON.
 
 ## Verificación
 

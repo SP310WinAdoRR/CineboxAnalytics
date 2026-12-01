@@ -31,7 +31,7 @@ export function cuentaDialogo(cambio, registro = false) {
     maxFecha.setFullYear(maxFecha.getFullYear() - 13);
     fecha.max = maxFecha.toISOString().slice(0, 10);
     form.append(
-      campo('Nombre', nodo('input', {name: 'nombre', autocomplete: 'name', required: true, maxlength: 100})),
+      campo('Nombre público', nodo('input', {name: 'nombre', autocomplete: 'nickname', required: true, maxlength: 100})),
       campo('Fecha de nacimiento', fecha));
   }
   form.append(campo('Correo', correo), campo(registro ? 'Contraseña (10 caracteres o más)' : 'Contraseña', clave),

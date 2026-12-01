@@ -3,6 +3,7 @@ package com.cinebox.usuarios;
 import com.cinebox.comun.Api;
 import com.cinebox.comun.Claves;
 import com.cinebox.comun.NegocioException;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +44,22 @@ public class UsuarioService {
 
     @Transactional
     public List<Favorita> configurarTop4(int id, List<Integer> peliculas) {
-        if (peliculas == null || peliculas.size() != 4) {
-            throw new NegocioException("Selecciona exactamente cuatro películas.");
+        if (peliculas == null || peliculas.isEmpty() || peliculas.size() > 4
+                || peliculas.stream().anyMatch(pelicula -> pelicula == null || pelicula <= 0)
+                || new HashSet<>(peliculas).size() != peliculas.size()) {
+            throw new NegocioException("Selecciona entre una y cuatro películas distintas.");
         }
-        repository.configurarTop4(id, peliculas);
+        if (peliculas.size() == 4) {
+            repository.configurarTop4(id, peliculas);
+        } else {
+            if (!repository.bloquear(id)) {
+                throw new Api.NoEncontrado(NO_ENCONTRADO);
+            }
+            repository.borrarFavoritas(id);
+            for (Integer pelicula : peliculas) {
+                repository.insertarFavorita(id, pelicula);
+            }
+        }
         return repository.favoritas(id);
     }
 

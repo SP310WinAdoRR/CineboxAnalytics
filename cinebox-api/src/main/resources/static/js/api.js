@@ -31,6 +31,15 @@ export async function entrar(data, registrar) {
   return estado.usuario;
 }
 
+export async function cambiarPlan(plan) {
+  const usuarioId = estado.usuario?.usuId;
+  const {plan: actualizado} = await api('/mi/plan', 'PUT', {plan});
+  if (estado.usuario?.usuId === usuarioId && usuarioId != null) {
+    estado = {...estado, usuario: {...estado.usuario, plan: actualizado}};
+  }
+  return actualizado;
+}
+
 export async function salir() {
   await api('/sesion', 'DELETE');
   return consultarSesion();
