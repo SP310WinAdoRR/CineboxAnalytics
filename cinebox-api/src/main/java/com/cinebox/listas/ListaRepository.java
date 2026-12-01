@@ -21,8 +21,8 @@ public class ListaRepository {
         this.jdbc = jdbc;
     }
 
-    public List<Lista> findAll() {
-        return jdbc.query("SELECT * FROM lista ORDER BY lista_id", MAPPER);
+    public List<Lista> findPublicas() {
+        return jdbc.query("SELECT * FROM lista WHERE lista_espublica ORDER BY lista_id", MAPPER);
     }
 
     public List<Lista> findByUsuario(int usuId) {

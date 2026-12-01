@@ -20,10 +20,12 @@ public class UsuarioService {
         return Api.require(repository.findById(id), NO_ENCONTRADO);
     }
 
+    @Transactional
     public Usuario crear(UsuarioEntrada data) {
         return repository.create(data, Claves.hash(data.clave()));
     }
 
+    @Transactional
     public Usuario actualizar(int id, UsuarioEntrada data) {
         buscar(id);
         String hash = data.clave() == null ? null : Claves.hash(data.clave());

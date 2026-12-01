@@ -3,6 +3,8 @@ package com.cinebox.listas;
 import com.cinebox.comun.Api;
 import com.cinebox.comun.NegocioException;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -64,7 +66,7 @@ public class ListaService {
         // Si el usuario no existe, la FK del encabezado responde con conflicto.
         repository.bloquearYLeerPlan(usuId).ifPresent(plan -> {
             if (!"PATRON".equals(plan)) {
-                throw new NegocioException("Solo los usuarios con suscripción PATRON pueden crear listas privadas.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo PATRON puede guardar listas privadas.");
             }
         });
     }

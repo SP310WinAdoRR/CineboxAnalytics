@@ -10,7 +10,8 @@ DECLARE
 BEGIN
     SELECT usu_esPago INTO v_es_pago
     FROM Usuario
-    WHERE usu_id = NEW.usu_id;
+    WHERE usu_id = NEW.usu_id
+    FOR SHARE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'El usuario con ID % no existe.', NEW.usu_id;

@@ -37,23 +37,35 @@ public class UsuarioRepository {
     }
 
     public Usuario create(UsuarioEntrada data, String hash) {
-        return jdbc.queryForObject("""
-                INSERT INTO usuario (usu_nombre, usu_correo, usu_clave, usu_fnacimiento, usu_genero, usu_bio)
-                VALUES (?, ?, ?, ?, ?, ?)
-                RETURNING
-                """ + COLUMNAS, MAPPER, data.nombre(), data.correo(), hash, data.fechaNacimiento(),
+        Usuario usuario = jdbc.queryForObject("""
+                INSERT INTO usuario (usu_nombre, usu_correo, usu_fnacimiento, usu_genero, usu_bio)
+                VALUES (?, ?, ?, ?, ?) RETURNING
+                """ + COLUMNAS, MAPPER, data.nombre(), data.correo(), data.fechaNacimiento(),
                 data.genero(), data.bio());
+        guardarCredencial(usuario.usuId(), hash);
+        return usuario;
     }
 
     public Optional<Usuario> update(int id, UsuarioEntrada data, String hash) {
-        return jdbc.query("""
+        Optional<Usuario> resultado = jdbc.query("""
                 UPDATE usuario
-                SET usu_nombre = ?, usu_correo = ?, usu_clave = COALESCE(?, usu_clave),
+                SET usu_nombre = ?, usu_correo = ?,
                     usu_fnacimiento = ?, usu_genero = ?, usu_bio = ?
                 WHERE usu_id = ?
                 RETURNING
-                """ + COLUMNAS, MAPPER, data.nombre(), data.correo(), hash, data.fechaNacimiento(),
+                """ + COLUMNAS, MAPPER, data.nombre(), data.correo(), data.fechaNacimiento(),
                 data.genero(), data.bio(), id).stream().findFirst();
+        if (hash != null && resultado.isPresent()) {
+            guardarCredencial(id, hash);
+        }
+        return resultado;
+    }
+
+    private void guardarCredencial(int id, String hash) {
+        jdbc.update("""
+                INSERT INTO usuariocredencial (usu_id, clave_hash) VALUES (?, ?)
+                ON CONFLICT (usu_id) DO UPDATE SET clave_hash = EXCLUDED.clave_hash
+                """, id, hash);
     }
 
     public boolean delete(int id) {
@@ -95,6 +107,10 @@ public class UsuarioRepository {
                 ), 4))
                 RETURNING posicion
                 """, Integer.class, id, peliId, id);
+    }
+
+    public void quitarFavorita(int usuario, int pelicula) {
+        jdbc.update("DELETE FROM usuariofavorita WHERE usu_id = ? AND peli_id = ?", usuario, pelicula);
     }
 
     public List<CambioPlan> auditoria(int id) {

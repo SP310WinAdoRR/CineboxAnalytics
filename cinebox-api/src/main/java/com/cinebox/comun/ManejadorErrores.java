@@ -9,12 +9,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class ManejadorErrores {
     private static final Logger LOG = LoggerFactory.getLogger(ManejadorErrores.class);
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<Map<String, String>> acceso(ResponseStatusException error) {
+        return response(HttpStatus.valueOf(error.getStatusCode().value()), error.getReason());
+    }
 
     @ExceptionHandler(NegocioException.class)
     ResponseEntity<Map<String, String>> negocio(NegocioException error) {

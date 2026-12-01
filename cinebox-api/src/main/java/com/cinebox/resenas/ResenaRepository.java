@@ -68,13 +68,19 @@ public class ResenaRepository {
                     review_esfavorita = COALESCE(?, review_esfavorita),
                     review_comentario = ?,
                     review_esspoiler = COALESCE(?, review_esspoiler)
-                WHERE review_id = ?
+                WHERE review_id = ? AND usu_id = ?
                 RETURNING
-                """ + COLUMNAS, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler(), id).stream().findFirst();
+                """ + COLUMNAS, MAPPER, data.peliId(), data.usuId(), data.posterId(), data.fecha(), data.score(), data.esFavorita(), data.comentario(), data.esSpoiler(), id, data.usuId()).stream().findFirst();
     }
 
-    public boolean delete(int id) {
-        return jdbc.update("DELETE FROM review WHERE review_id = ?", id) > 0;
+    public boolean delete(int id, int usuario) {
+        return jdbc.update("DELETE FROM review WHERE review_id = ? AND usu_id = ?", id, usuario) > 0;
+    }
+
+    public List<Resena> findByUsuario(int usuario) {
+        return jdbc.query("SELECT " + COLUMNAS + """
+                FROM review WHERE usu_id = ? ORDER BY review_fecha DESC, review_id DESC
+                """, MAPPER, usuario);
     }
 
     public List<Resena> findByPelicula(int peliculaId) {
