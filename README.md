@@ -1,34 +1,29 @@
 # CineBox Analytics
 
-CineBox Analytics permite explorar un catálogo de cine, publicar reseñas, organizar listas de películas y administrar perfiles de usuario. La aplicación integra una interfaz web, una API REST en Java 17 con Spring Boot y una base PostgreSQL con las 17 tablas del Avance 2.
+Cartelera de cine con búsqueda por título, calificaciones, reseñas, listas y favoritas. Spring Boot sirve la interfaz web y la API REST en el mismo origen, y accede a PostgreSQL mediante JDBC. El esquema conserva las 17 tablas del Avance 2 y añade `UsuarioCredencial`.
 
-## Funcionalidades
+## Funciones por cuenta
 
-- Consultar el catálogo y buscar por el inicio del título, sin distinguir mayúsculas.
-- Consultar la ficha de una película con sus reseñas y revelar comentarios marcados como spoilers bajo demanda.
-- Crear, editar y eliminar reseñas con calificación.
-- Crear, consultar, editar y eliminar películas, usuarios y directores.
-- Crear una lista con varias películas en una sola transacción y consultar su detalle ordenado.
-- Editar el título, la descripción y la visibilidad de una lista, o eliminarla con su detalle.
-- Cambiar el plan de un usuario y consultar el historial generado por el trigger de auditoría.
-- Configurar el Top 4 de favoritas, añadir una favorita a una posición libre y mostrar el rechazo de una quinta.
-- Consultar las películas cuyo promedio de calificación supera el promedio global.
+| Acceso | Funciones |
+| --- | --- |
+| Visitante | Explorar el catálogo y el ranking, buscar películas y leer reseñas. |
+| GRATUITO | Gestionar sus reseñas, listas públicas y Top 4. Ver su historial de plan y los afiches predeterminados. |
+| PATRON | Tiene las funciones de GRATUITO. Puede crear listas privadas y elegir un afiche alternativo para cada película del catálogo ilustrado. Su elección queda en su cuenta. |
+
+Las reseñas se califican entre media y cinco estrellas, en incrementos de media estrella. La cartelera incluye nueve afiches originales para cuatro películas generados con Gemini a través de Antigravity CLI.
 
 ## Instalación
 
-Requisitos para el entorno de referencia: PostgreSQL 16, Java 17 o superior y Maven. Desde la raíz del repositorio, crea una base vacía y ejecuta los scripts:
+Usa PostgreSQL 16, Java 17 o superior y Maven. Para una base nueva:
 
 ```bash
 createdb -h localhost -U postgres cinebox_avance2
-psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f sql/01_create.sql
-psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f sql/02_datos.sql
-psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f sql/03_procedimientos_triggers.sql
-psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f sql/04_vistas_indices.sql
+for script in 01_create 02_datos 03_procedimientos_triggers 04_vistas_indices 06_cuentas_y_afiches 07_afiches_locales; do
+  psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f "sql/$script.sql" || break
+done
 ```
 
-Usa una base vacía para la instalación. El primer script elimina las tablas existentes del modelo. Los scripts numerados usan inclusiones de `psql` mediante `\ir`.
-
-Configura la conexión y arranca la aplicación:
+En una base existente que ya tenga los scripts 01 a 04, ejecuta **solo 06 y 07** para conservar los datos. El script 01 elimina las tablas antes de recrearlas. Los hashes PBKDF2 válidos se migran. Los placeholders de la semilla histórica no habilitan acceso.
 
 ```bash
 export CINEBOX_DB_URL=jdbc:postgresql://localhost:5432/cinebox_avance2
@@ -39,63 +34,52 @@ printf '\n'
 mvn -f cinebox-api/pom.xml spring-boot:run
 ```
 
-Abre [localhost:8080](http://localhost:8080). Spring Boot sirve la interfaz y la API en el mismo origen. La aplicación es una demostración académica local. La selección de un usuario en la interfaz permite probar los flujos y carece de autenticación.
+Abre [localhost:8080](http://localhost:8080). Usa **Crear una cuenta** para registrarte como GRATUITO. Para probar ambos planes en una base local de demostración, ejecuta:
 
-## Módulos
+```bash
+psql -h localhost -U postgres -d cinebox_avance2 -v ON_ERROR_STOP=1 -f sql/demo/cuentas_locales.sql
+```
 
-| Módulo | Responsabilidad |
-| --- | --- |
-| `peliculas` | CRUD, ficha, catálogo y ranking |
-| `resenas` | CRUD de críticas y filtro por película |
-| `listas` | CRUD y transacción de cabecera y detalle |
-| `usuarios` | CRUD, plan, auditoría y Top 4 |
-| `directores` | CRUD y restricciones del catálogo |
-| `comun` | Respuestas HTTP, errores de negocio y de PostgreSQL, hash de contraseñas |
-| `static/js` | Módulos de interfaz para catálogo, reseñas, listas, perfil y gestión |
-| `sql` | Modelo, datos, procedimientos, triggers, vista, índices y verificación |
-
-[Diagrama entidad–relación del Avance 2](docs/diagrama_er.png)
+Las cuentas ficticias son `demo@cinebox.test` (GRATUITO) y `patron@cinebox.test` (PATRON). La contraseña pública de demostración de ambas es `CineBox-Demo-2026!`. Carga estas cuentas únicamente en una base aislada. Si sirves la aplicación por HTTPS, configura `CINEBOX_SECURE_COOKIE=true`.
 
 ## API
 
-En los cinco CRUD, usa `GET /recurso` para listar, `GET /recurso/{id}` para consultar, `POST /recurso` para crear, `PUT /recurso/{id}` para editar y `DELETE /recurso/{id}` para eliminar. Las rutas base son `/peliculas`, `/usuarios`, `/reviews`, `/listas` y `/directores`.
+Antes de escribir, consulta `GET /sesion` para iniciar el estado de sesión y obtener el token. Envía la cookie de sesión y `X-CineBox-CSRF` en toda operación de escritura. Usa el nuevo token después de iniciar sesión o registrarte.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |
-| GET | `/peliculas/catalogo?titulo=In` | Consulta la vista del catálogo con un prefijo opcional |
-| GET | `/peliculas/mejor-calificadas` | Consulta las películas por encima del promedio global |
-| GET | `/reviews?peliculaId=1` | Consulta las reseñas de una película |
-| GET | `/listas/usuario/{id}` | Filtra listas por usuario |
-| GET | `/listas/{id}/peliculas` | Consulta el detalle de una lista en orden |
-| POST | `/listas/completa` | Crea una lista y sus películas mediante `@Transactional` |
-| PUT | `/usuarios/{id}/plan` | Ejecuta el procedimiento de cambio de plan y activa la auditoría |
-| GET | `/usuarios/{id}/auditoria` | Consulta el historial de cambios de plan |
-| GET | `/usuarios/{id}/favoritas` | Lista las favoritas por posición |
-| PUT | `/usuarios/{id}/favoritas` | Ejecuta el procedimiento de reemplazo del Top 4 |
-| POST | `/usuarios/{id}/favoritas` | Agrega la película en la primera posición libre o activa el trigger del límite |
+| GET, POST, DELETE | `/sesion` | Consultar sesión, iniciar con `correo` y `clave`, cerrar sesión. |
+| POST | `/sesion/registro` | Crear una cuenta GRATUITO con `nombre`, `correo`, `clave` y `fechaNacimiento`. |
+| GET | `/peliculas/catalogo?titulo=In`, `/peliculas/mejor-calificadas`, `/peliculas/{id}` | Consultar catálogo, ranking o ficha. |
+| GET | `/reviews?peliculaId=1` | Leer reseñas de una película. |
+| POST, PUT, DELETE | `/reviews`, `/reviews/{id}` | Crear, editar o eliminar reseñas propias. Para escribir, envía `peliId`, `score`, `comentario` y `esSpoiler`. |
+| GET | `/mi/resenas`, `/mi/listas`, `/mi/auditoria` | Leer reseñas, listas e historial de plan de la sesión. |
+| GET, POST, PUT, DELETE | `/mi/favoritas`, `/mi/favoritas/{pelicula}` | Consultar, añadir, reemplazar las cuatro favoritas o quitar una. |
+| GET | `/listas`, `/listas/{id}`, `/listas/{id}/peliculas` | Consultar listas públicas. Solo su propietario accede a una lista privada. |
+| POST | `/listas/completa` | Crear lista y detalles en una transacción con `titulo`, `descripcion`, `esPublica` y `peliculasIds`. |
+| PUT, DELETE | `/listas/{id}` | Editar título, descripción y visibilidad, o eliminar una lista propia. |
+| GET | `/peliculas/afiches?pelicula=1` | Consultar afiches para una película según el plan. Omite el filtro para toda la cartelera. |
+| PUT, DELETE | `/peliculas/{id}/afiche` | Guardar la preferencia de afiche con `aficheId`, o volver al predeterminado. Solo PATRON. |
 
-El cuerpo de `POST /listas/completa` y `POST /listas` incluye `usuId`, `titulo`, `descripcion`, `esPublica` y `peliculasIds`. El `PUT` de listas edita título, descripción y visibilidad. El `PUT` de plan recibe `{"plan":"PATRON"}`. El `PUT` de Top 4 recibe `{"peliculasIds":[1,2,3,4]}` y el `POST` de favoritas recibe `{"peliId":5}`.
+La sesión determina el autor de cada escritura. Los endpoints públicos de la edición cinéfila bloquean la gestión de cuentas ajenas y los cambios de catálogo y de plan. La administración del plan permanece en PostgreSQL mediante `pr_cambiar_plan_usuario`.
 
-La API usa `200` para consultas y ediciones, `201` para creaciones y `204` para eliminaciones. Los errores devuelven `{"error":"mensaje"}` con `400` para negocio o entrada inválida, `404` para recursos inexistentes y `409` para restricciones de integridad.
+## Verificación
 
-## Demostración del rollback
+`scripts/preparar_bd_pruebas.sh` instala el esquema completo en una base de pruebas vacía indicada en `PGDATABASE`. Las cuentas ficticias se cargan por separado.
 
-1. Abre **Listas**, selecciona el usuario 1, escribe un título y crea una lista pública con los IDs `1, 2`.
-2. Ejecuta las consultas de [verificación](sql/05_verificar_rollback.sql).
-3. Crea una lista pública titulada `Lista prueba rollback` con los IDs `1, 9999` sobre la base semilla. La API responde `409` cuando PostgreSQL intenta guardar el segundo detalle.
-4. Ejecuta de nuevo las consultas. Los conteos deben coincidir con los del paso 2 y la consulta por título debe regresar cero filas.
-
-Spring abre la transacción en `ListaService`. PostgreSQL inserta la cabecera y valida cada detalle contra sus llaves foráneas. El primer detalle queda sin confirmar mientras se procesa el segundo y ambos se revierten junto con la cabecera si una sentencia falla. Para una lista privada, la lectura del plan usa `FOR SHARE` para coordinarse con cambios concurrentes del plan. El procedimiento original de creación de listas se conserva como alternativa SQL.
-
-## Verificación automatizada
-
-Con la aplicación en ejecución y una base de pruebas cargada con los scripts 01 a 04, configura `PGHOST`, `PGPORT`, `PGUSER` y `PGDATABASE` para esa misma base. Usa `CINEBOX_TEST_URL` si el puerto HTTP difiere de 8080. Ejecuta:
+Con la API en marcha, una base **aislada** instalada hasta 07 y ambas cuentas demo, apunta `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` y, si aplica, `PGPASSWORD` a la misma base. Ajusta `CINEBOX_TEST_URL` si el puerto HTTP difiere de 8080.
 
 ```bash
-python3 scripts/verificar_sistema.py
+python3 scripts/verificar_cuentas.py
 ```
 
-La prueba crea y elimina registros temporales y compara los conteos antes y después del fallo transaccional.
+La prueba cubre inicio y cierre de sesión, registro, CSRF, ámbito por propietario, media estrella, listas privadas, rollback, Top 4 y afiches PATRON. El rollback se verifica comparando cabeceras y detalles tras un fallo de clave foránea al guardar la segunda película. Los scripts previos de CRUD y navegador en `scripts/` documentan los flujos históricos de `main`.
+
+## Documentación
+
+- [Arquitectura y reglas del Avance 2 frente a la edición cinéfila](docs/evolucion-arquitectura.md)
+- [Bitácora de los microcommits de esta rama](docs/microcommits/edicion-cinefila)
+- [Diagrama original de las 17 tablas del Avance 2](docs/diagrama_er.png)
 
 ## Integrantes
 
