@@ -10,11 +10,14 @@ fi
 for file in 01_create 02_datos 03_procedimientos_triggers 04_vistas_indices; do
     "${pg[@]}" --single-transaction -f "$root/sql/$file.sql"
 done
+for file in 06_cuentas_y_afiches 07_afiches_locales; do
+    "${pg[@]}" -f "$root/sql/$file.sql"
+done
 counts=$("${pg[@]}" -Atc "
     SELECT (SELECT count(*) FROM pg_tables WHERE schemaname='public'),
            (SELECT count(*) FROM pg_views WHERE schemaname='public' AND viewname='v_catalogo_peliculas'),
            (SELECT count(*) FROM pg_indexes WHERE schemaname='public'
             AND indexname IN ('idx_pelicula_titulo_prefijo', 'idx_review_pelicula_fecha')),
            (SELECT count(*) FROM pelicula)")
-[[ "$counts" == '17|1|2|25' ]]
+[[ "$counts" == '18|1|2|25' ]]
 printf 'Tablas | vistas del catálogo | índices adicionales | películas: %s\n' "$counts"
